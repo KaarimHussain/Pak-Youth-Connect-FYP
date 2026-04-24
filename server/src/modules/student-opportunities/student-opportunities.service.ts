@@ -1,0 +1,232 @@
+import { ApplicationStatus, OpportunityStatus, Prisma } from "@prisma/client";
+import { ConflictError, NotFoundError, ValidationError } from "../../common/errors/app-error.js";
+import { prisma } from "../../db/prisma.js";
+import { notificationsService } from "../notifications/notifications.service.js";
+
+type ListQuery = {
+  page: number;
+  pageSize: number;
+  type?: "VOLUNTEER" | "INTERNSHIP" | "MENTORSHIP" | "TRAINING";
+  locationType?: "CITY" | "REMOTE";
+  city?: string;
+  duration?: string;
+  requiredSkill?: string;
+  sortBy: "newest" | "deadline" | "relevance";
+  search?: string;
+};
+
+export class StudentOpportunitiesService {
+  async listActiveOpportunities(query: ListQuery) {
+    const skip = (query.page - 1) * query.pageSize;
+    const where: Prisma.OpportunityWhereInput = {
+      status: OpportunityStatus.ACTIVE,
+      applicationDeadline: { gt: new Date() },
+      ...(query.type ? { type: query.type } : {}),
+      ...(query.locationType ? { locationType: query.locationType } : {}),
+      ...(query.city ? { city: { equals: query.city, mode: "insensitive" } } : {}),
+      ...(query.duration ? { duration: { contains: query.duration, mode: "insensitive" } } : {}),
+      ...(query.requiredSkill ? { requiredSkills: { has: query.requiredSkill } } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { title: { contains: query.search, mode: "insensitive" } },
+              { description: { contains: query.search, mode: "insensitive" } }
+            ]
+          }
+        : {})
+    };
+
+    let orderBy: Prisma.OpportunityOrderByWithRelationInput = { createdAt: "desc" };
+    if (query.sortBy === "deadline") orderBy = { applicationDeadline: "asc" };
+
+    const [items, total] = await Promise.all([
+      prisma.opportunity.findMany({
+        where,
+        include: {
+          ngo: { select: { id: true, name: true } },
+          _count: { select: { applications: true } }
+        },
+        orderBy,
+        skip,
+        take: query.pageSize
+      }),
+      prisma.opportunity.count({ where })
+    ]);
+
+    return {
+      items,
+      meta: { page: query.page, pageSize: query.pageSize, total }
+    };
+  }
+
+  async getOpportunityDetails(opportunityId: string) {
+    const opportunity = await prisma.opportunity.findFirst({
+      where: {
+        id: opportunityId,
+        status: OpportunityStatus.ACTIVE
+      },
+      include: {
+        ngo: true,
+        _count: { select: { applications: true } }
+      }
+    });
+    if (!opportunity) throw new NotFoundError("Opportunity not found");
+    return opportunity;
+  }
+
+  async saveOpportunity(userId: string, opportunityId: string) {
+    const opportunity = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
+    if (!opportunity || opportunity.status !== OpportunityStatus.ACTIVE) {
+      throw new NotFoundError("Opportunity not found");
+    }
+
+    try {
+      await prisma.savedOpportunity.create({
+        data: { userId, opportunityId }
+      });
+    } catch {
+      throw new ConflictError("Opportunity is already saved");
+    }
+  }
+
+  async listSavedOpportunities(userId: string) {
+    return prisma.savedOpportunity.findMany({
+      where: { userId },
+      include: {
+        opportunity: {
+          include: {
+            ngo: { select: { id: true, name: true } },
+            _count: { select: { applications: true } }
+          }
+        }
+      },
+      orderBy: { createdAt: "desc" }
+    });
+  }
+
+  async removeSavedOpportunity(userId: string, opportunityId: string) {
+    await prisma.savedOpportunity.deleteMany({
+      where: { userId, opportunityId }
+    });
+  }
+
+  async removeSavedOpportunitiesBatch(userId: string, opportunityIds: string[]) {
+    await prisma.savedOpportunity.deleteMany({
+      where: { userId, opportunityId: { in: opportunityIds } }
+    });
+  }
+
+  async applyToOpportunity(userId: string, input: { opportunityId: string; resumeUrl: string; coverLetter?: string }) {
+    const config = await prisma.systemConfig.findFirst({
+      orderBy: { createdAt: "asc" }
+    });
+    const maxApplicationsPerStudent = config?.maxApplicationsPerStudent ?? 20;
+
+    const currentApplicationCount = await prisma.application.count({
+      where: {
+        userId,
+        status: {
+          not: ApplicationStatus.WITHDRAWN
+        }
+      }
+    });
+    if (currentApplicationCount >= maxApplicationsPerStudent) {
+      throw new ValidationError(`You have reached the maximum of ${maxApplicationsPerStudent} applications allowed.`);
+    }
+
+    const opportunity = await prisma.opportunity.findUnique({
+      where: { id: input.opportunityId }
+    });
+
+    if (!opportunity || opportunity.status !== OpportunityStatus.ACTIVE) {
+      throw new NotFoundError("Opportunity is not available");
+    }
+
+    if (opportunity.applicationDeadline.getTime() <= Date.now()) {
+      throw new ValidationError("Application deadline has passed");
+    }
+
+    const existing = await prisma.application.findUnique({
+      where: {
+        userId_opportunityId: {
+          userId,
+          opportunityId: input.opportunityId
+        }
+      }
+    });
+    if (existing) {
+      throw new ConflictError("You have already applied to this opportunity");
+    }
+
+    const created = await prisma.$transaction(async (tx) => {
+      const application = await tx.application.create({
+        data: {
+          userId,
+          opportunityId: input.opportunityId,
+          resumeUrl: input.resumeUrl,
+          coverLetter: input.coverLetter?.trim(),
+          status: ApplicationStatus.SUBMITTED
+        }
+      });
+
+      await tx.applicationStatusHistory.create({
+        data: {
+          applicationId: application.id,
+          fromStatus: null,
+          toStatus: ApplicationStatus.SUBMITTED,
+          note: "Application submitted",
+          changedByUserId: userId
+        }
+      });
+
+      return application;
+    });
+
+    await notificationsService.createNotification({
+      userId,
+      type: "APPLICATION_SUBMITTED",
+      title: "Application submitted",
+      body: "Your application was submitted successfully.",
+      metadata: { applicationId: created.id, opportunityId: input.opportunityId },
+      email: {
+        subject: "Application received",
+        bodyText: "Your application has been submitted and is now under review."
+      }
+    });
+
+    const ngoAdmins = await prisma.ngoAdminMembership.findMany({
+      where: { ngoId: opportunity.ngoId },
+      select: { userId: true }
+    });
+    await Promise.all(
+      ngoAdmins.map((admin) =>
+        notificationsService.createNotification({
+          userId: admin.userId,
+          type: "SYSTEM_ANNOUNCEMENT",
+          title: "New application received",
+          body: `A new application was submitted for "${opportunity.title}".`,
+          metadata: { applicationId: created.id, opportunityId: input.opportunityId }
+        })
+      )
+    );
+
+    return created;
+  }
+
+  async listMyApplications(userId: string) {
+    return prisma.application.findMany({
+      where: { userId },
+      include: {
+        opportunity: {
+          include: {
+            ngo: { select: { id: true, name: true, contactEmail: true, officialWebsite: true } }
+          }
+        },
+        statusHistory: {
+          orderBy: { createdAt: "asc" }
+        }
+      },
+      orderBy: { createdAt: "desc" }
+    });
+  }
+}

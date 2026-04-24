@@ -1,0 +1,89 @@
+import { prisma } from "../../db/prisma.js";
+import { NotFoundError } from "../../common/errors/app-error.js";
+
+const certificateTiers = [
+  { key: "BRONZE", title: "Bronze Volunteer", hours: 50 },
+  { key: "SILVER", title: "Silver Volunteer", hours: 150 },
+  { key: "GOLD", title: "Gold Volunteer", hours: 300 },
+  { key: "PLATINUM", title: "Platinum Changemaker", hours: 500 }
+];
+
+export class StudentService {
+  async getProfile(userId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+        status: true,
+        createdAt: true
+      }
+    });
+    if (!user) throw new NotFoundError("User not found");
+
+    const [applicationsTotal, applicationsAccepted, applicationsActive] = await Promise.all([
+      prisma.application.count({ where: { userId } }),
+      prisma.application.count({ where: { userId, status: "ACCEPTED" } }),
+      prisma.application.count({ where: { userId, status: { in: ["SUBMITTED", "UNDER_REVIEW", "INTERVIEW"] } } })
+    ]);
+
+    const acceptedApps = await prisma.application.findMany({
+      where: { userId, status: "ACCEPTED" },
+      include: { opportunity: { select: { commitmentHours: true } } }
+    });
+    const totalVolunteerHours = acceptedApps.reduce((sum, app) => sum + (app.opportunity?.commitmentHours ?? 0), 0);
+
+    return {
+      user,
+      stats: {
+        applicationsTotal,
+        applicationsAccepted,
+        applicationsActive,
+        totalVolunteerHours
+      }
+    };
+  }
+
+  async updateProfile(userId: string, input: { fullName: string }) {
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        fullName: input.fullName.trim()
+      },
+      select: {
+        id: true,
+        fullName: true,
+        email: true
+      }
+    });
+    return updated;
+  }
+
+  async getCertificates(userId: string) {
+    const acceptedApps = await prisma.application.findMany({
+      where: { userId, status: "ACCEPTED" },
+      include: { opportunity: { select: { commitmentHours: true } } }
+    });
+    const totalVolunteerHours = acceptedApps.reduce((sum, app) => sum + (app.opportunity?.commitmentHours ?? 0), 0);
+
+    const tiers = certificateTiers.map((tier) => {
+      const earned = totalVolunteerHours >= tier.hours;
+      const progress = Math.min(100, Math.round((totalVolunteerHours / tier.hours) * 100));
+      return {
+        ...tier,
+        earned,
+        progress
+      };
+    });
+
+    const nextTier = tiers.find((t) => !t.earned) ?? null;
+    return {
+      totalVolunteerHours,
+      tiers,
+      nextTier
+    };
+  }
+}
+

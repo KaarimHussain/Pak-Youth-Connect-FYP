@@ -1,57 +1,72 @@
+import { useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Edit, Trash2, Eye, Plus, Calendar, Users } from "lucide-react";
+import { Plus, MapPin, Calendar, Users } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ngoApi } from "@/lib/api";
+import { toast } from "sonner";
 
-const opps = [
-  { title: "Teach English to Kids", date: "Jan 15", apps: 24, spots: 12, status: "active" },
-  { title: "Tree Plantation Drive", date: "Jan 22", apps: 89, spots: 50, status: "active" },
-  { title: "Medical Camp Karachi", date: "Feb 3", apps: 31, spots: 25, status: "active" },
-  { title: "Coding Bootcamp Spring", date: "Mar 1", apps: 12, spots: 20, status: "draft" },
-  { title: "Winter Blanket Drive", date: "Dec 15, 2024", apps: 156, spots: 100, status: "completed" },
-];
+const NGOOpportunities = () => {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<"ALL" | "DRAFT" | "ACTIVE" | "CLOSED">("ALL");
+  const params = useMemo(() => {
+    const p = new URLSearchParams({ page: "1", pageSize: "50" });
+    if (status !== "ALL") p.set("status", status);
+    return p;
+  }, [status]);
 
-const NGOOpportunities = () => (
-  <div className="space-y-6">
-    <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-      <div>
-        <h1 className="text-3xl font-display font-extrabold">My Opportunities</h1>
-        <p className="text-muted-foreground mt-1">Manage all your posted volunteer opportunities.</p>
+  const oppsQuery = useQuery({ queryKey: ["ngo-opps", params.toString()], queryFn: () => ngoApi.listOpportunities(params) });
+
+  const closeMutation = useMutation({
+    mutationFn: (id: string) => ngoApi.closeOpportunity(id),
+    onSuccess: () => {
+      toast.success("Opportunity closed");
+      void queryClient.invalidateQueries({ queryKey: ["ngo-opps"] });
+      void queryClient.invalidateQueries({ queryKey: ["ngo-summary"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Close failed")
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-display font-extrabold">My Opportunities</h1>
+          <p className="text-muted-foreground mt-1">Manage all your posted opportunities.</p>
+        </div>
+        <Button asChild variant="hero"><Link to="/ngo/post"><Plus className="h-4 w-4" /> New Opportunity</Link></Button>
       </div>
-      <Button asChild variant="hero"><Link to="/ngo/post"><Plus className="h-4 w-4" /> New Opportunity</Link></Button>
-    </div>
 
-    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-      {opps.map(o => (
-        <Card key={o.title} className="overflow-hidden hover:shadow-elevated transition-all">
-          <div className="h-1.5 gradient-hero" />
-          <CardContent className="p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <Badge variant="outline" className={
-                o.status === "active" ? "border-secondary text-secondary" :
-                o.status === "draft" ? "border-warning text-warning" : "border-muted-foreground text-muted-foreground"
-              }>{o.status}</Badge>
-              <div className="flex gap-1">
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><Eye className="h-3.5 w-3.5" /></Button>
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><Edit className="h-3.5 w-3.5" /></Button>
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+      <div className="flex gap-2">
+        {(["ALL", "DRAFT", "ACTIVE", "CLOSED"] as const).map((s) => (
+          <Button key={s} variant={status === s ? "default" : "outline"} size="sm" onClick={() => setStatus(s)}>{s}</Button>
+        ))}
+      </div>
+
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+        {(oppsQuery.data?.items ?? []).map((o: any) => (
+          <Card key={o.id} className="overflow-hidden hover:shadow-elevated transition-all">
+            <div className="h-1.5 gradient-hero" />
+            <CardContent className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <Badge variant="outline">{o.status}</Badge>
+                {o.status !== "CLOSED" && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => closeMutation.mutate(o.id)}>Close</Button>}
               </div>
-            </div>
-            <h3 className="font-display font-bold leading-snug">{o.title}</h3>
-            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground pt-2 border-t border-border">
-              <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {o.date}</span>
-              <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {o.apps} applicants</span>
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">{o.spots} spots</span>
-              <span className="font-bold text-primary">{Math.round((o.apps / o.spots) * 100)}% filled</span>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+              <h3 className="font-display font-bold leading-snug">{o.title}</h3>
+              <div className="flex flex-wrap gap-3 text-xs text-muted-foreground pt-2 border-t border-border">
+                <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {o.city ?? o.locationType}</span>
+                <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {new Date(o.applicationDeadline).toLocaleDateString()}</span>
+                <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {o._count?.applications ?? 0} applicants</span>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+        {(oppsQuery.data?.items?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No opportunities found.</p>}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default NGOOpportunities;
