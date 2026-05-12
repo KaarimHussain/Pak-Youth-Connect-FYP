@@ -8,6 +8,8 @@ import {
   getAdminAnalyticsOverview,
   listAdminNgos,
   listAdminOpportunities,
+  approveAdminOpportunity,
+  rejectAdminOpportunity,
   getSystemConfig,
   listAdminAuditLogs,
   listAdminUsers,
@@ -32,6 +34,8 @@ adminRouter.use(requireAuth, requireRole(["PLATFORM_ADMIN"]));
 adminRouter.get("/users", asyncHandler(listAdminUsers));
 adminRouter.get("/ngos", asyncHandler(listAdminNgos));
 adminRouter.get("/opportunities", asyncHandler(listAdminOpportunities));
+adminRouter.post("/opportunities/:opportunityId/approve", asyncHandler(approveAdminOpportunity));
+adminRouter.post("/opportunities/:opportunityId/reject", asyncHandler(rejectAdminOpportunity));
 adminRouter.patch("/users/:userId/status", validateBody(adminUpdateUserStatusSchema), asyncHandler(updateAdminUserStatus));
 adminRouter.post("/users/:userId/soft-delete", validateBody(adminSoftDeleteUserSchema), asyncHandler(softDeleteAdminUser));
 

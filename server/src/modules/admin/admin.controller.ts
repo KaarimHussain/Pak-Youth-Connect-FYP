@@ -37,6 +37,16 @@ export const listAdminOpportunities = async (req: Request, res: Response): Promi
   res.status(200).json({ success: true, data });
 };
 
+export const approveAdminOpportunity = async (req: Request, res: Response): Promise<void> => {
+  const data = await service.approveOpportunity(getAdminUserId(req), req.params.opportunityId);
+  res.status(200).json({ success: true, message: "Opportunity approved and is now live", data });
+};
+
+export const rejectAdminOpportunity = async (req: Request, res: Response): Promise<void> => {
+  const data = await service.rejectOpportunity(getAdminUserId(req), req.params.opportunityId, req.body.reason);
+  res.status(200).json({ success: true, message: "Opportunity rejected and returned to draft", data });
+};
+
 export const updateAdminUserStatus = async (req: Request, res: Response): Promise<void> => {
   const data = await service.updateUserStatus(getAdminUserId(req), req.params.userId, req.body.status, req.body.reason);
   res.status(200).json({ success: true, message: "User status updated", data });

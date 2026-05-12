@@ -1,13 +1,17 @@
-import heroImg from "@/assets/hero-illustration.png";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useQuery } from "@tanstack/react-query";
+import { opportunitiesApi } from "@/lib/api";
 import {
   Users, Heart, Building2, Trophy, ArrowRight, Sparkles,
   GraduationCap, HandHeart, Globe, BookOpen, MapPin, Calendar,
   Quote, Star, CheckCircle2, TrendingUp
 } from "lucide-react";
+
+import HeroBg from "@/assets/Hero-bg.png"
 
 const stats = [
   { icon: Users, value: "12,500+", label: "Active Volunteers" },
@@ -25,32 +29,6 @@ const categories = [
   { icon: Building2, title: "Disaster Relief", color: "from-red-500 to-rose-400", count: 65 },
 ];
 
-const opportunities = [
-  {
-    title: "Teach English to Underprivileged Kids",
-    org: "Hope Foundation Pakistan",
-    location: "Lahore",
-    type: "Education",
-    spots: 12,
-    date: "Starts Jan 15",
-  },
-  {
-    title: "Tree Plantation Drive — Margalla Hills",
-    org: "Green Pakistan Initiative",
-    location: "Islamabad",
-    type: "Environment",
-    spots: 50,
-    date: "Jan 22, 2025",
-  },
-  {
-    title: "Free Medical Camp Volunteer",
-    org: "Edhi Foundation",
-    location: "Karachi",
-    type: "Healthcare",
-    spots: 25,
-    date: "Feb 3, 2025",
-  },
-];
 
 const testimonials = [
   {
@@ -74,62 +52,58 @@ const testimonials = [
 ];
 
 const Index = () => {
+  const featuredParams = new URLSearchParams({ page: "1", pageSize: "3", status: "ACTIVE" });
+  const featuredQuery = useQuery({
+    queryKey: ["featured-opportunities"],
+    queryFn: () => opportunitiesApi.list(featuredParams),
+    staleTime: 5 * 60 * 1000
+  });
+  const featuredOpps = featuredQuery.data?.items ?? [];
+
   return (
     <div>
       {/* HERO */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 gradient-hero opacity-[0.07]" />
-        <div className="absolute top-20 -right-24 h-72 w-72 rounded-full bg-primary/20 blur-3xl" />
-        <div className="absolute bottom-0 -left-24 h-72 w-72 rounded-full bg-secondary/20 blur-3xl" />
+      <section className="relative overflow-hidden min-h-[80vh] flex items-center justify-center">
+        <img src={HeroBg} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover object-center" />
+        <div className="absolute inset-0" />
 
-        <div className="container relative pt-12 pb-20 lg:pt-20 lg:pb-28 grid lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6 animate-fade-up">
-            <Badge className="gradient-secondary text-secondary-foreground border-0 px-3 py-1 gap-1.5">
-              <Sparkles className="h-3 w-3" /> Pakistan's #1 Youth Volunteer Platform
-            </Badge>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-display font-extrabold leading-[1.05]">
-              Be the change <br />
-              <span className="gradient-text">Pakistan needs.</span>
-            </h1>
-            <p className="text-lg text-muted-foreground max-w-xl leading-relaxed">
-              Join thousands of young Pakistanis serving their communities through verified NGOs.
-              Find opportunities, build skills, earn certificates, and make real impact.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild size="xl" variant="hero">
-                <Link to="/signup">Start Volunteering <ArrowRight className="h-4 w-4" /></Link>
-              </Button>
-              <Button asChild size="xl" variant="outline">
-                <Link to="/signup-ngo">Register Your NGO</Link>
-              </Button>
-            </div>
-            <div className="flex items-center gap-6 pt-4">
-              <div className="flex -space-x-3">
-                {[0,1,2,3].map((i) => (
-                  <div key={i} className={`h-10 w-10 rounded-full border-2 border-background ${
-                    i === 0 ? "bg-primary" : i === 1 ? "bg-secondary" : i === 2 ? "bg-primary-glow" : "gradient-hero"
-                  }`} />
-                ))}
-              </div>
-              <div className="text-sm">
-                <div className="flex items-center gap-1">
-                  {[...Array(5)].map((_, i) => <Star key={i} className="h-3.5 w-3.5 fill-warning text-warning" />)}
-                  <span className="font-bold ml-1">4.9</span>
-                </div>
-                <p className="text-muted-foreground text-xs">Trusted by 12,500+ youth</p>
-              </div>
-            </div>
+        <div className="relative container flex flex-col items-center text-center py-20 space-y-7 animate-fade-up">
+          <Badge className="gradient-secondary text-secondary-foreground border-0 px-3 py-1 gap-1.5">
+            <Sparkles className="h-3 w-3" /> Pakistan's #1 Youth Volunteer Platform
+          </Badge>
+
+          <h1 className="text-4xl md:text-6xl lg:text-7xl font-display font-extrabold leading-[1.05] text-black max-w-4xl">
+            Be the change <br />
+            <span className="gradient-text">Pakistan needs.</span>
+          </h1>
+
+          <p className="text-lg md:text-xl text-black/80 max-w-2xl leading-relaxed">
+            Join thousands of young Pakistanis serving their communities through verified NGOs.
+            Find opportunities, build skills, earn certificates, and make real impact.
+          </p>
+
+          <div className="flex flex-wrap gap-3 justify-center">
+            <Button asChild size="xl" variant="hero">
+              <Link to="/signup">Start Volunteering <ArrowRight className="h-4 w-4" /></Link>
+            </Button>
+            <Button asChild size="xl" className="bg-black/10 backdrop-blur text-black border border-black/30 hover:bg-black/20">
+              <Link to="/signup-ngo">Register Your NGO</Link>
+            </Button>
           </div>
 
-          <div className="relative animate-fade-up" style={{ animationDelay: "0.15s" }}>
-            <div className="absolute inset-0 gradient-hero rounded-[3rem] opacity-10 blur-2xl" />
-            <img
-              src={heroImg}
-              alt="Diverse Pakistani youth volunteering — teaching, planting trees, and helping communities"
-              width={1280}
-              height={1024}
-              className="relative w-full h-auto animate-float"
-            />
+          <div className="flex items-center gap-6 pt-2">
+            <div className="flex -space-x-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={`h-10 w-10 rounded-full border-2 border-white/30 ${i === 0 ? "bg-primary" : i === 1 ? "bg-secondary" : i === 2 ? "bg-primary-glow" : "gradient-hero"}`} />
+              ))}
+            </div>
+            <div className="text-sm text-left">
+              <div className="flex items-center gap-1">
+                {[...Array(5)].map((_, i) => <Star key={i} className="h-3.5 w-3.5 fill-warning text-warning" />)}
+                <span className="font-bold ml-1 text-black">4.9</span>
+              </div>
+              <p className="text-black/60 text-xs">Trusted by 12,500+ youth</p>
+            </div>
           </div>
         </div>
       </section>
@@ -189,31 +163,47 @@ const Index = () => {
             </Button>
           </div>
           <div className="grid md:grid-cols-3 gap-5">
-            {opportunities.map((o) => (
-              <Card key={o.title} className="overflow-hidden hover:shadow-elevated hover:-translate-y-1 transition-all group">
-                <div className="h-2 gradient-hero" />
-                <CardContent className="p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Badge className="gradient-secondary text-secondary-foreground border-0">{o.type}</Badge>
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <CheckCircle2 className="h-3 w-3 text-secondary" /> Verified
-                    </span>
-                  </div>
-                  <h3 className="font-display font-bold text-lg leading-snug group-hover:text-primary transition-colors">
-                    {o.title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">{o.org}</p>
-                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground pt-2 border-t border-border">
-                    <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {o.location}</span>
-                    <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {o.date}</span>
-                    <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {o.spots} spots</span>
-                  </div>
-                  <Button asChild className="w-full" variant="hero">
-                    <Link to="/signup">Apply Now</Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
+            {featuredQuery.isLoading ? (
+              [0, 1, 2].map((i) => (
+                <Card key={i} className="overflow-hidden">
+                  <div className="h-2 gradient-hero" />
+                  <CardContent className="p-6 space-y-4">
+                    <Skeleton className="h-5 w-20" />
+                    <Skeleton className="h-6 w-full" />
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-10 w-full" />
+                  </CardContent>
+                </Card>
+              ))
+            ) : featuredOpps.length > 0 ? (
+              featuredOpps.map((o: any) => (
+                <Card key={o.id} className="overflow-hidden hover:shadow-elevated hover:-translate-y-1 transition-all group">
+                  <div className="h-2 gradient-hero" />
+                  <CardContent className="p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Badge className="gradient-secondary text-secondary-foreground border-0">{o.type}</Badge>
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <CheckCircle2 className="h-3 w-3 text-secondary" /> Verified
+                      </span>
+                    </div>
+                    <h3 className="font-display font-bold text-lg leading-snug group-hover:text-primary transition-colors">
+                      {o.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">{o.ngo?.name ?? "Partner NGO"}</p>
+                    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground pt-2 border-t border-border">
+                      <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {o.city ?? o.locationType}</span>
+                      <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {new Date(o.applicationDeadline).toLocaleDateString()}</span>
+                      <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {o._count?.applications ?? 0} applicants</span>
+                    </div>
+                    <Button asChild className="w-full" variant="hero">
+                      <Link to="/signup">Apply Now</Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <p className="text-muted-foreground text-sm col-span-3 text-center py-8">No opportunities available right now. Check back soon!</p>
+            )}
           </div>
         </div>
       </section>

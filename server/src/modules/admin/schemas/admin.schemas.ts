@@ -59,6 +59,6 @@ export const adminNgosQuerySchema = z.object({
 export const adminOpportunitiesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(["DRAFT", "ACTIVE", "CLOSED"]).optional(),
+  status: z.enum(["DRAFT", "PENDING_REVIEW", "ACTIVE", "CLOSED"]).optional(),
   search: z.string().trim().min(1).max(200).optional()
 });

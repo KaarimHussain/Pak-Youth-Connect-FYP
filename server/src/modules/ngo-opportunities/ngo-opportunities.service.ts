@@ -185,6 +185,24 @@ export class NgoOpportunitiesService {
     return result;
   }
 
+  async publishOpportunity(userId: string, opportunityId: string) {
+    const ngo = await this.getAdminNgoOrThrow(userId);
+    const opportunity = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
+
+    if (!opportunity || opportunity.ngoId !== ngo.id) {
+      throw new NotFoundError("Opportunity not found");
+    }
+
+    if (opportunity.status !== OpportunityStatus.DRAFT) {
+      throw new ValidationError("Only draft opportunities can be submitted for review");
+    }
+
+    return prisma.opportunity.update({
+      where: { id: opportunityId },
+      data: { status: OpportunityStatus.PENDING_REVIEW }
+    });
+  }
+
   async listApplicantsByOpportunity(userId: string, opportunityId: string) {
     const ngo = await this.getAdminNgoOrThrow(userId);
     const opportunity = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
@@ -345,6 +363,68 @@ export class NgoOpportunitiesService {
     });
 
     return updated;
+  }
+
+  async getNgoProfile(userId: string) {
+    const membership = await prisma.ngoAdminMembership.findFirst({
+      where: { userId },
+      include: { ngo: true }
+    });
+    if (!membership) throw new ForbiddenError("No NGO membership found for this user");
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, fullName: true, email: true, createdAt: true }
+    });
+
+    const stats = await Promise.all([
+      prisma.opportunity.count({ where: { ngoId: membership.ngo.id } }),
+      prisma.opportunity.count({ where: { ngoId: membership.ngo.id, status: "ACTIVE" } }),
+      prisma.application.count({ where: { opportunity: { ngoId: membership.ngo.id } } }),
+      prisma.application.count({ where: { opportunity: { ngoId: membership.ngo.id }, status: "ACCEPTED" } })
+    ]);
+
+    return {
+      user,
+      ngo: membership.ngo,
+      stats: {
+        totalOpportunities: stats[0],
+        activeOpportunities: stats[1],
+        totalApplicants: stats[2],
+        totalAccepted: stats[3]
+      }
+    };
+  }
+
+  async updateNgoProfile(userId: string, input: {
+    adminFullName?: string;
+    missionStatement?: string;
+    officialWebsite?: string;
+    contactEmail?: string;
+    contactPhone?: string | null;
+  }) {
+    const membership = await prisma.ngoAdminMembership.findFirst({
+      where: { userId },
+      include: { ngo: true }
+    });
+    if (!membership) throw new ForbiddenError("No NGO membership found for this user");
+
+    const [updatedUser, updatedNgo] = await Promise.all([
+      input.adminFullName
+        ? prisma.user.update({ where: { id: userId }, data: { fullName: input.adminFullName.trim() }, select: { id: true, fullName: true, email: true } })
+        : prisma.user.findUnique({ where: { id: userId }, select: { id: true, fullName: true, email: true } }),
+      prisma.ngo.update({
+        where: { id: membership.ngo.id },
+        data: {
+          ...(input.missionStatement !== undefined ? { missionStatement: input.missionStatement.trim() } : {}),
+          ...(input.officialWebsite !== undefined ? { officialWebsite: input.officialWebsite || null } : {}),
+          ...(input.contactEmail !== undefined ? { contactEmail: input.contactEmail.trim() } : {}),
+          ...(input.contactPhone !== undefined ? { contactPhone: input.contactPhone?.trim() ?? null } : {})
+        }
+      })
+    ]);
+
+    return { user: updatedUser, ngo: updatedNgo };
   }
 
   async getAnalytics(userId: string) {

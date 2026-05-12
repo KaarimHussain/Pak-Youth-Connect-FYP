@@ -21,6 +21,11 @@ type RegisterStudentInput = {
   fullName: string;
   email: string;
   password: string;
+  dateOfBirth?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  instituteName?: string;
 };
 
 type LoginInput = {
@@ -88,7 +93,12 @@ export class AuthService {
           fullName: input.fullName.trim(),
           email,
           passwordHash,
-          role: "STUDENT"
+          role: "STUDENT",
+          ...(input.dateOfBirth ? { dateOfBirth: new Date(input.dateOfBirth) } : {}),
+          ...(input.phone ? { phone: input.phone.trim() } : {}),
+          ...(input.address ? { address: input.address.trim() } : {}),
+          ...(input.city ? { city: input.city.trim() } : {}),
+          ...(input.instituteName ? { instituteName: input.instituteName.trim() } : {})
         }
       });
 

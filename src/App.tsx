@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Search, FileText, Award, User, LayoutDashboard, Briefcase, Users as UsersIcon, BarChart3, Building2, FileBarChart } from "lucide-react";
+import { Search, FileText, Award, User, LayoutDashboard, Briefcase, Users as UsersIcon, BarChart3, Building2, FileBarChart, Bookmark } from "lucide-react";
 
 import Index from "./pages/Index";
 import About from "./pages/About";
@@ -17,6 +18,8 @@ import Help from "./pages/Help";
 import NotFound from "./pages/NotFound";
 
 import Login from "./pages/auth/Login";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
 import SignupChoice from "./pages/auth/SignupChoice";
 import SignupStudent from "./pages/auth/SignupStudent";
 import SignupNGO from "./pages/auth/SignupNGO";
@@ -26,8 +29,10 @@ import Browse from "./pages/student/Browse";
 import Applications from "./pages/student/Applications";
 import Certificates from "./pages/student/Certificates";
 import Profile from "./pages/student/Profile";
+import Saved from "./pages/student/Saved";
 
 import NGOHome from "./pages/ngo/NGOHome";
+import NGOProfile from "./pages/ngo/NGOProfile";
 import PostOpportunity from "./pages/ngo/PostOpportunity";
 import Applicants from "./pages/ngo/Applicants";
 import NGOOpportunities from "./pages/ngo/NGOOpportunities";
@@ -39,6 +44,7 @@ import NGOs from "./pages/admin/NGOs";
 import AdminOpportunities from "./pages/admin/AdminOpportunities";
 import Reports from "./pages/admin/Reports";
 import { RoleGuard } from "@/components/auth/RoleGuard";
+import { GuestGuard } from "@/components/auth/GuestGuard";
 import { getSession } from "@/lib/api";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -55,6 +61,7 @@ const queryClient = new QueryClient({
 const studentNav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Browse", url: "/dashboard/browse", icon: Search },
+  { title: "Saved", url: "/dashboard/saved", icon: Bookmark },
   { title: "My Applications", url: "/dashboard/applications", icon: FileText },
   { title: "Certificates", url: "/dashboard/certificates", icon: Award },
   { title: "Profile", url: "/dashboard/profile", icon: User }
@@ -65,7 +72,8 @@ const ngoNav = [
   { title: "Opportunities", url: "/ngo/opportunities", icon: Briefcase },
   { title: "Post New", url: "/ngo/post", icon: FileText },
   { title: "Applicants", url: "/ngo/applicants", icon: UsersIcon },
-  { title: "Analytics", url: "/ngo/analytics", icon: BarChart3 }
+  { title: "Analytics", url: "/ngo/analytics", icon: BarChart3 },
+  { title: "Profile", url: "/ngo/profile", icon: User }
 ];
 
 const adminNav = [
@@ -85,6 +93,7 @@ const App = () => {
         <Toaster />
         <Sonner position="top-right" richColors />
         <BrowserRouter>
+          <ScrollToTop />
           <Routes>
             <Route element={<PublicLayout />}>
               <Route path="/" element={<Index />} />
@@ -95,10 +104,12 @@ const App = () => {
               <Route path="/help" element={<Help />} />
             </Route>
 
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<SignupStudent />} />
-            <Route path="/signup-choice" element={<SignupChoice />} />
-            <Route path="/signup-ngo" element={<SignupNGO />} />
+            <Route path="/login" element={<GuestGuard><Login /></GuestGuard>} />
+            <Route path="/forgot-password" element={<GuestGuard><ForgotPassword /></GuestGuard>} />
+            <Route path="/reset-password" element={<GuestGuard><ResetPassword /></GuestGuard>} />
+            <Route path="/signup" element={<GuestGuard><SignupStudent /></GuestGuard>} />
+            <Route path="/signup-choice" element={<GuestGuard><SignupChoice /></GuestGuard>} />
+            <Route path="/signup-ngo" element={<GuestGuard><SignupNGO /></GuestGuard>} />
 
             <Route
               element={
@@ -113,6 +124,7 @@ const App = () => {
             >
               <Route path="/dashboard" element={<StudentHome />} />
               <Route path="/dashboard/browse" element={<Browse />} />
+              <Route path="/dashboard/saved" element={<Saved />} />
               <Route path="/dashboard/applications" element={<Applications />} />
               <Route path="/dashboard/certificates" element={<Certificates />} />
               <Route path="/dashboard/profile" element={<Profile />} />
@@ -134,6 +146,7 @@ const App = () => {
               <Route path="/ngo/post" element={<PostOpportunity />} />
               <Route path="/ngo/applicants" element={<Applicants />} />
               <Route path="/ngo/analytics" element={<Analytics />} />
+              <Route path="/ngo/profile" element={<NGOProfile />} />
             </Route>
 
             <Route

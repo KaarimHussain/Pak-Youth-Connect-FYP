@@ -25,7 +25,7 @@ const PostOpportunity = () => {
     commitmentHours: 4,
     requiredSkills: "communication",
     applicationDeadline: "",
-    status: "ACTIVE"
+    status: "DRAFT"
   });
   const [deadlineDate, setDeadlineDate] = useState<Date | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
@@ -38,11 +38,13 @@ const PostOpportunity = () => {
     }
     setSubmitting(true);
     try {
-      await ngoApi.createOpportunity({
+      const payload: Record<string, unknown> = {
         ...form,
         requiredSkills: form.requiredSkills.split(",").map((s) => s.trim()).filter(Boolean)
-      });
-      toast.success("Opportunity posted successfully");
+      };
+      if (form.locationType === "REMOTE") delete payload.city;
+      await ngoApi.createOpportunity(payload);
+      toast.success("Opportunity saved as draft. Submit it for admin review from My Opportunities.");
       setForm((p) => ({ ...p, title: "", description: "", city: "", requiredSkills: "communication" }));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to post opportunity");
@@ -55,7 +57,7 @@ const PostOpportunity = () => {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-3xl font-display font-extrabold">Post New Opportunity</h1>
-        <p className="text-muted-foreground mt-1">Create a live opportunity for volunteers.</p>
+        <p className="text-muted-foreground mt-1">Create an opportunity — admin will review before it goes live.</p>
       </div>
 
       <Card className="shadow-elevated">
@@ -142,20 +144,8 @@ const PostOpportunity = () => {
                   <Input required value={form.city} onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))} />
                 </div>
               )}
-              <div className="space-y-1.5">
-                <Label>Publish Status</Label>
-                <Select value={form.status} onValueChange={(value) => setForm((p) => ({ ...p, status: value }))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="DRAFT">Draft</SelectItem>
-                    <SelectItem value="ACTIVE">Active</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
-            <Button type="submit" variant="hero" size="lg" className="w-full" disabled={submitting}><Sparkles className="h-4 w-4" /> {submitting ? "Publishing..." : "Publish Opportunity"}</Button>
+            <Button type="submit" variant="hero" size="lg" className="w-full" disabled={submitting}><Sparkles className="h-4 w-4" /> {submitting ? "Saving..." : "Save as Draft"}</Button>
           </form>
         </CardContent>
       </Card>

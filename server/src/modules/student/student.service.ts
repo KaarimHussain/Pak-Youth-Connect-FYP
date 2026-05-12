@@ -18,7 +18,12 @@ export class StudentService {
         email: true,
         role: true,
         status: true,
-        createdAt: true
+        createdAt: true,
+        dateOfBirth: true,
+        phone: true,
+        address: true,
+        city: true,
+        instituteName: true
       }
     });
     if (!user) throw new NotFoundError("User not found");
@@ -46,26 +51,46 @@ export class StudentService {
     };
   }
 
-  async updateProfile(userId: string, input: { fullName: string }) {
+  async updateProfile(userId: string, input: {
+    fullName: string;
+    dateOfBirth?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    instituteName?: string | null;
+  }) {
     const updated = await prisma.user.update({
       where: { id: userId },
       data: {
-        fullName: input.fullName.trim()
+        fullName: input.fullName.trim(),
+        dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : null,
+        phone: input.phone?.trim() ?? null,
+        address: input.address?.trim() ?? null,
+        city: input.city?.trim() ?? null,
+        instituteName: input.instituteName?.trim() ?? null
       },
       select: {
         id: true,
         fullName: true,
-        email: true
+        email: true,
+        dateOfBirth: true,
+        phone: true,
+        address: true,
+        city: true,
+        instituteName: true
       }
     });
     return updated;
   }
 
   async getCertificates(userId: string) {
-    const acceptedApps = await prisma.application.findMany({
-      where: { userId, status: "ACCEPTED" },
-      include: { opportunity: { select: { commitmentHours: true } } }
-    });
+    const [acceptedApps, user] = await Promise.all([
+      prisma.application.findMany({
+        where: { userId, status: "ACCEPTED" },
+        include: { opportunity: { select: { commitmentHours: true } } }
+      }),
+      prisma.user.findUnique({ where: { id: userId }, select: { fullName: true } })
+    ]);
     const totalVolunteerHours = acceptedApps.reduce((sum, app) => sum + (app.opportunity?.commitmentHours ?? 0), 0);
 
     const tiers = certificateTiers.map((tier) => {
@@ -81,6 +106,7 @@ export class StudentService {
     const nextTier = tiers.find((t) => !t.earned) ?? null;
     return {
       totalVolunteerHours,
+      volunteerName: user?.fullName ?? "Volunteer",
       tiers,
       nextTier
     };

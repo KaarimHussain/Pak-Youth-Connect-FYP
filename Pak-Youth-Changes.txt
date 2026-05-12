@@ -1,0 +1,15 @@
+1. change the background image in hero section
+2. change the favicon
+3. Cause that matters
+4. Featured Opportunites data needs to be dynamic which is currently static
+5. in the Student Signup form, needs to accept new data which are = 
+DOB, Phone Number, Address, City, Institute Name
+6. Notification needs to be dynamic
+7. Create an Saved Page where the saved volunt
+8. navbar state is not showing 
+9. make the forgot button functional by creating an page!
+10. the post of the ngo should be approved by admin first!
+11. the person shouldn’t be logged out if he goes back to the home page 
+12. the draft option for opportunities has only the option to close not to post it should have an option of posting too 
+13. generate certificates for volunteer if they do volunteer work. 
+14. change the names of the team members to ours.

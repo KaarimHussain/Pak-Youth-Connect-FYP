@@ -57,7 +57,7 @@ const Login = () => {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label>Password</Label>
-                  <Link to="#" className="text-xs text-primary hover:underline">Forgot?</Link>
+                  <Link to="/forgot-password" className="text-xs text-primary hover:underline">Forgot password?</Link>
                 </div>
                 <div className="relative">
                   <Input type={show ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="********" />

@@ -31,12 +31,12 @@ export const createOpportunitySchema = withCityValidation(
 
 export const updateOpportunitySchema = withCityValidation(
   opportunityPayloadBaseSchema.partial().extend({
-    status: z.enum(["DRAFT", "ACTIVE", "CLOSED"]).optional()
+    status: z.enum(["DRAFT", "PENDING_REVIEW", "ACTIVE", "CLOSED"]).optional()
   })
 );
 
 export const listNgoOpportunitiesQuerySchema = z.object({
-  status: z.enum(["DRAFT", "ACTIVE", "CLOSED"]).optional(),
+  status: z.enum(["DRAFT", "PENDING_REVIEW", "ACTIVE", "CLOSED"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20)
 });
@@ -51,4 +51,12 @@ export const listNgoApplicantsQuerySchema = z.object({
 export const updateApplicationStatusSchema = z.object({
   status: z.enum(["UNDER_REVIEW", "INTERVIEW", "ACCEPTED", "REJECTED"]),
   message: z.string().trim().max(1000).optional()
+});
+
+export const updateNgoProfileSchema = z.object({
+  adminFullName: z.string().trim().min(2).max(120).optional(),
+  missionStatement: z.string().trim().min(10).max(2000).optional(),
+  officialWebsite: z.string().trim().url().max(500).optional().or(z.literal("")),
+  contactEmail: z.string().trim().email().max(320).optional(),
+  contactPhone: z.string().trim().max(20).optional().nullable()
 });

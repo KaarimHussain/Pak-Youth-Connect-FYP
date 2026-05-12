@@ -1,21 +1,43 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, MapPin, Calendar, Users, Eye } from "lucide-react";
+import { Search, MapPin, Calendar, Users, Eye, CheckCircle2, XCircle } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import { toast } from "sonner";
 
 const AdminOpportunities = () => {
   const [search, setSearch] = useState("");
   const [selectedOpportunity, setSelectedOpportunity] = useState<any | null>(null);
   const params = useMemo(() => new URLSearchParams({ page: "1", pageSize: "100" }), []);
+  const queryClient = useQueryClient();
 
   const oppsQuery = useQuery({
     queryKey: ["admin-opportunities", params.toString()],
     queryFn: () => adminApi.listOpportunities(params)
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => adminApi.approveOpportunity(id),
+    onSuccess: () => {
+      toast.success("Opportunity approved and is now live");
+      void queryClient.invalidateQueries({ queryKey: ["admin-opportunities"] });
+      setSelectedOpportunity(null);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Approval failed")
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (id: string) => adminApi.rejectOpportunity(id, "Does not meet platform guidelines"),
+    onSuccess: () => {
+      toast.success("Opportunity rejected");
+      void queryClient.invalidateQueries({ queryKey: ["admin-opportunities"] });
+      setSelectedOpportunity(null);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Rejection failed")
   });
 
   const filtered = (oppsQuery.data?.items ?? []).filter((o: any) =>
@@ -50,9 +72,21 @@ const AdminOpportunities = () => {
                 <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {new Date(o.applicationDeadline).toLocaleDateString()}</span>
                 <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {o._count?.applications ?? 0}</span>
               </div>
-              <Button variant="outline" className="w-full" onClick={() => setSelectedOpportunity(o)}>
-                <Eye className="h-4 w-4" /> Details
-              </Button>
+              <div className="flex gap-2">
+                {o.status === "PENDING_REVIEW" && (
+                  <>
+                    <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={() => approveMutation.mutate(o.id)} disabled={approveMutation.isPending}>
+                      <CheckCircle2 className="h-3 w-3" /> Approve
+                    </Button>
+                    <Button size="sm" variant="destructive" className="flex-1" onClick={() => rejectMutation.mutate(o.id)} disabled={rejectMutation.isPending}>
+                      <XCircle className="h-3 w-3" /> Reject
+                    </Button>
+                  </>
+                )}
+                <Button variant="outline" size="sm" className={o.status === "PENDING_REVIEW" ? "w-10 p-0" : "w-full"} onClick={() => setSelectedOpportunity(o)}>
+                  <Eye className="h-4 w-4" />
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -97,6 +131,17 @@ const AdminOpportunities = () => {
                   {(selectedOpportunity.requiredSkills?.length ?? 0) === 0 && <span className="text-sm text-muted-foreground">No specific skills listed.</span>}
                 </div>
               </div>
+
+              {selectedOpportunity.status === "PENDING_REVIEW" && (
+                <div className="flex gap-3 pt-2 border-t border-border">
+                  <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={() => approveMutation.mutate(selectedOpportunity.id)} disabled={approveMutation.isPending}>
+                    <CheckCircle2 className="h-4 w-4" /> Approve & Publish
+                  </Button>
+                  <Button variant="destructive" className="flex-1" onClick={() => rejectMutation.mutate(selectedOpportunity.id)} disabled={rejectMutation.isPending}>
+                    <XCircle className="h-4 w-4" /> Reject
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>

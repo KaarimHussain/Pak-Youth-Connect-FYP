@@ -131,7 +131,18 @@ export const authApi = {
     }
     setSession(null);
   },
-  async registerStudent(input: { fullName: string; email: string; password: string; passwordConfirmation: string; acceptedTerms: boolean }) {
+  async registerStudent(input: {
+    fullName: string;
+    email: string;
+    password: string;
+    passwordConfirmation: string;
+    acceptedTerms: boolean;
+    dateOfBirth?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+    instituteName?: string;
+  }) {
     await apiRequest("/auth/register/student", {
       method: "POST",
       body: JSON.stringify(input)
@@ -141,6 +152,18 @@ export const authApi = {
     await apiRequest("/auth/verify-email/student", {
       method: "POST",
       body: JSON.stringify({ email, code })
+    });
+  },
+  async forgotPassword(email: string) {
+    await apiRequest("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+  },
+  async resetPassword(token: string, newPassword: string, confirmNewPassword: string) {
+    await apiRequest("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, newPassword, confirmNewPassword })
     });
   }
 };
@@ -165,6 +188,14 @@ export const opportunitiesApi = {
     return apiRequest("/opportunities/me/saved", {
       method: "POST",
       body: JSON.stringify({ opportunityId })
+    });
+  },
+  listSaved() {
+    return apiRequest<Array<any>>("/opportunities/me/saved");
+  },
+  unsave(opportunityId: string) {
+    return apiRequest(`/opportunities/me/saved/${opportunityId}`, {
+      method: "DELETE"
     });
   }
 };
@@ -202,6 +233,17 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify({ action, note })
     });
+  },
+  approveOpportunity(opportunityId: string) {
+    return apiRequest(`/admin/opportunities/${opportunityId}/approve`, {
+      method: "POST"
+    });
+  },
+  rejectOpportunity(opportunityId: string, reason?: string) {
+    return apiRequest(`/admin/opportunities/${opportunityId}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reason })
+    });
   }
 };
 
@@ -221,6 +263,21 @@ export const ngoApi = {
   register(input: any) {
     return apiRequest("/ngo-verification/register", {
       method: "POST",
+      body: JSON.stringify(input)
+    });
+  },
+  getProfile() {
+    return apiRequest<any>("/ngo/profile");
+  },
+  updateProfile(input: {
+    adminFullName?: string;
+    missionStatement?: string;
+    officialWebsite?: string;
+    contactEmail?: string;
+    contactPhone?: string | null;
+  }) {
+    return apiRequest("/ngo/profile", {
+      method: "PATCH",
       body: JSON.stringify(input)
     });
   },
@@ -250,6 +307,11 @@ export const ngoApi = {
       method: "POST"
     });
   },
+  publishOpportunity(opportunityId: string) {
+    return apiRequest(`/ngo/opportunities/${opportunityId}/publish`, {
+      method: "POST"
+    });
+  },
   listApplicants(params: URLSearchParams) {
     return apiRequest<any>(`/ngo/applicants?${params.toString()}`);
   },
@@ -265,13 +327,37 @@ export const studentApi = {
   getProfile() {
     return apiRequest<any>("/student/profile");
   },
-  updateProfile(fullName: string) {
+  updateProfile(input: {
+    fullName: string;
+    dateOfBirth?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    instituteName?: string | null;
+  }) {
     return apiRequest("/student/profile", {
       method: "PATCH",
-      body: JSON.stringify({ fullName })
+      body: JSON.stringify(input)
     });
   },
   getCertificates() {
     return apiRequest<any>("/student/certificates");
+  }
+};
+
+export const notificationsApi = {
+  list() {
+    return apiRequest<{ items: Array<any>; unreadCount: number }>("/notifications/me");
+  },
+  markRead(notificationId: string) {
+    return apiRequest("/notifications/me/mark-read", {
+      method: "POST",
+      body: JSON.stringify({ notificationId })
+    });
+  },
+  markAllRead() {
+    return apiRequest("/notifications/me/mark-read-all", {
+      method: "POST"
+    });
   }
 };

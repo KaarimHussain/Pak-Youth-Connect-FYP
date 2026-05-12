@@ -1,4 +1,4 @@
-import { Prisma, UserStatus } from "@prisma/client";
+import { OpportunityStatus, Prisma, UserStatus } from "@prisma/client";
 import { NotFoundError, ValidationError } from "../../common/errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
 
@@ -112,7 +112,52 @@ export class AdminService {
     return { items, meta: { page: query.page, pageSize: query.pageSize, total } };
   }
 
-  async listOpportunities(query: { page: number; pageSize: number; status?: "DRAFT" | "ACTIVE" | "CLOSED"; search?: string }) {
+  async approveOpportunity(adminUserId: string, opportunityId: string) {
+    const opportunity = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
+    if (!opportunity) throw new NotFoundError("Opportunity not found");
+    if (opportunity.status !== OpportunityStatus.PENDING_REVIEW) {
+      throw new ValidationError("Only opportunities pending review can be approved");
+    }
+
+    const updated = await prisma.opportunity.update({
+      where: { id: opportunityId },
+      data: { status: OpportunityStatus.ACTIVE }
+    });
+
+    await this.logAction({
+      adminUserId,
+      action: "OPPORTUNITY_APPROVED",
+      targetType: "OPPORTUNITY",
+      targetId: opportunityId
+    });
+
+    return updated;
+  }
+
+  async rejectOpportunity(adminUserId: string, opportunityId: string, reason?: string) {
+    const opportunity = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
+    if (!opportunity) throw new NotFoundError("Opportunity not found");
+    if (opportunity.status !== OpportunityStatus.PENDING_REVIEW) {
+      throw new ValidationError("Only opportunities pending review can be rejected");
+    }
+
+    const updated = await prisma.opportunity.update({
+      where: { id: opportunityId },
+      data: { status: OpportunityStatus.DRAFT }
+    });
+
+    await this.logAction({
+      adminUserId,
+      action: "OPPORTUNITY_REJECTED",
+      targetType: "OPPORTUNITY",
+      targetId: opportunityId,
+      details: { reason }
+    });
+
+    return updated;
+  }
+
+  async listOpportunities(query: { page: number; pageSize: number; status?: "DRAFT" | "PENDING_REVIEW" | "ACTIVE" | "CLOSED"; search?: string }) {
     const skip = (query.page - 1) * query.pageSize;
     const where = {
       ...(query.status ? { status: query.status } : {}),

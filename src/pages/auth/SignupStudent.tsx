@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Logo } from "@/components/Logo";
-import { Mail, ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Mail, ArrowRight, ArrowLeft, CheckCircle2, Phone, MapPin, GraduationCap, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { authApi } from "@/lib/api";
@@ -17,6 +17,11 @@ const SignupStudent = () => {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [instituteName, setInstituteName] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -26,7 +31,14 @@ const SignupStudent = () => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await authApi.registerStudent({ fullName, email, password, passwordConfirmation, acceptedTerms });
+      await authApi.registerStudent({
+        fullName, email, password, passwordConfirmation, acceptedTerms,
+        ...(dateOfBirth ? { dateOfBirth } : {}),
+        ...(phone ? { phone } : {}),
+        ...(address ? { address } : {}),
+        ...(city ? { city } : {}),
+        ...(instituteName ? { instituteName } : {})
+      });
       toast.success(`Verification code sent to ${email}`);
       setStep(2);
     } catch (error) {
@@ -95,6 +107,50 @@ const SignupStudent = () => {
                     <Input type="password" required value={passwordConfirmation} onChange={(e) => setPasswordConfirmation(e.target.value)} />
                   </div>
                 </div>
+
+                <div className="border-t border-border pt-4 space-y-1">
+                  <p className="text-sm font-semibold text-foreground">Profile Details <span className="text-muted-foreground font-normal">(optional)</span></p>
+                  <p className="text-xs text-muted-foreground">Help NGOs learn more about you.</p>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label>Date of Birth</Label>
+                    <div className="relative">
+                      <Calendar className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="pl-9" />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Phone Number</Label>
+                    <div className="relative">
+                      <Phone className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input type="tel" placeholder="+92 300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-9" />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>City</Label>
+                    <div className="relative">
+                      <MapPin className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input placeholder="e.g. Lahore" value={city} onChange={(e) => setCity(e.target.value)} className="pl-9" />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Institute Name</Label>
+                    <div className="relative">
+                      <GraduationCap className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input placeholder="e.g. LUMS, NUST" value={instituteName} onChange={(e) => setInstituteName(e.target.value)} className="pl-9" />
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Address</Label>
+                  <div className="relative">
+                    <MapPin className="h-4 w-4 absolute left-3 top-3 text-muted-foreground" />
+                    <Input placeholder="Street address" value={address} onChange={(e) => setAddress(e.target.value)} className="pl-9" />
+                  </div>
+                </div>
+
                 <div className="flex items-start gap-2">
                   <Checkbox checked={acceptedTerms} onCheckedChange={(v) => setAcceptedTerms(v === true)} className="mt-1" />
                   <span className="text-sm text-muted-foreground">I agree to Terms & Conditions and Privacy Policy.</span>

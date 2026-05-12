@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Sidebar,
   SidebarContent,
@@ -16,6 +16,7 @@ import { Logo } from "@/components/Logo";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { authApi } from "@/lib/api";
 import type { LucideIcon } from "lucide-react";
 
 export interface NavItem {
@@ -34,6 +35,12 @@ export const DashboardSidebar = ({ items, groupLabel, user }: DashboardSidebarPr
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await authApi.logout();
+    navigate("/login");
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
@@ -58,12 +65,13 @@ export const DashboardSidebar = ({ items, groupLabel, user }: DashboardSidebarPr
                 const active = location.pathname === item.url;
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild className="h-10">
+                    <SidebarMenuButton asChild className="h-10" tooltip={collapsed ? item.title : undefined}>
                       <NavLink
                         to={item.url}
                         end
                         className={cn(
-                          "flex items-center gap-3 px-3 rounded-lg transition-all",
+                          "flex items-center rounded-lg transition-all w-full",
+                          collapsed ? "justify-center px-0" : "gap-3 px-3",
                           active
                             ? "gradient-primary text-primary-foreground font-semibold shadow-soft"
                             : "text-foreground/70 hover:bg-primary-soft hover:text-primary"
@@ -86,20 +94,25 @@ export const DashboardSidebar = ({ items, groupLabel, user }: DashboardSidebarPr
           <div className="space-y-3">
             <div className="flex items-center gap-3 px-1">
               <div className="h-9 w-9 rounded-full gradient-hero flex items-center justify-center text-primary-foreground font-bold text-sm shrink-0">
-                {user.name.charAt(0)}
+                {user.name.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold truncate">{user.name}</p>
                 <p className="text-xs text-muted-foreground truncate">{user.role}</p>
               </div>
             </div>
-            <Button asChild variant="outline" size="sm" className="w-full">
-              <NavLink to="/login"><LogOut className="h-3.5 w-3.5" /> Sign Out</NavLink>
+            <Button variant="outline" size="sm" className="w-full" onClick={handleSignOut}>
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
             </Button>
           </div>
         ) : (
-          <div className="h-9 w-9 mx-auto rounded-full gradient-hero flex items-center justify-center text-primary-foreground font-bold text-sm">
-            {user.name.charAt(0)}
+          <div className="flex flex-col items-center gap-2">
+            <div className="h-9 w-9 rounded-full gradient-hero flex items-center justify-center text-primary-foreground font-bold text-sm" title={user.name}>
+              {user.name.charAt(0).toUpperCase()}
+            </div>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" title="Sign Out" onClick={handleSignOut}>
+              <LogOut className="h-3.5 w-3.5" />
+            </Button>
           </div>
         )}
       </SidebarFooter>

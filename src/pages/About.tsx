@@ -67,10 +67,10 @@ const About = () => (
       <h2 className="text-3xl font-display font-extrabold text-center mb-10">Meet the team</h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
         {[
-          { name: "Ali Raza", role: "Founder & CEO" },
-          { name: "Sana Tariq", role: "Head of Partnerships" },
-          { name: "Bilal Ahmed", role: "CTO" },
-          { name: "Zara Khan", role: "Community Lead" },
+          { name: "Arham Ahmed", role: "Founder" },
+          { name: "Areej Fatima", role: "Technical Head" },
+          { name: "Ashna Shoaib", role: "Communication Head" },
+          { name: "Uzair Adnan", role: "Marketing Head" },
         ].map((m) => (
           <Card key={m.name} className="text-center hover:shadow-elevated transition-all">
             <CardContent className="p-6">

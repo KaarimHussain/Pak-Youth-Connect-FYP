@@ -5,7 +5,12 @@ export const registerStudentSchema = z.object({
   email: z.string().trim().email().max(320),
   password: z.string().min(8).max(128),
   passwordConfirmation: z.string().min(8).max(128),
-  acceptedTerms: z.literal(true)
+  acceptedTerms: z.literal(true),
+  dateOfBirth: z.string().datetime({ offset: true }).optional().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
+  phone: z.string().trim().max(20).optional(),
+  address: z.string().trim().max(300).optional(),
+  city: z.string().trim().max(100).optional(),
+  instituteName: z.string().trim().max(200).optional()
 }).superRefine((data, ctx) => {
   if (data.password !== data.passwordConfirmation) {
     ctx.addIssue({
