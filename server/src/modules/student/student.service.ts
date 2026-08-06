@@ -23,7 +23,8 @@ export class StudentService {
         phone: true,
         address: true,
         city: true,
-        instituteName: true
+        instituteName: true,
+        skills: true
       }
     });
     if (!user) throw new NotFoundError("User not found");
@@ -58,6 +59,7 @@ export class StudentService {
     address?: string | null;
     city?: string | null;
     instituteName?: string | null;
+    skills?: string[];
   }) {
     const updated = await prisma.user.update({
       where: { id: userId },
@@ -67,7 +69,8 @@ export class StudentService {
         phone: input.phone?.trim() ?? null,
         address: input.address?.trim() ?? null,
         city: input.city?.trim() ?? null,
-        instituteName: input.instituteName?.trim() ?? null
+        instituteName: input.instituteName?.trim() ?? null,
+        ...(input.skills !== undefined ? { skills: input.skills.map((s) => s.trim()).filter(Boolean) } : {})
       },
       select: {
         id: true,
@@ -77,7 +80,8 @@ export class StudentService {
         phone: true,
         address: true,
         city: true,
-        instituteName: true
+        instituteName: true,
+        skills: true
       }
     });
     return updated;

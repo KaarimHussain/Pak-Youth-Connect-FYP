@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,8 +19,17 @@ const Browse = () => {
   const [cat, setCat] = useState<(typeof cats)[number]>("All");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedOpportunityId, setSelectedOpportunityId] = useState<string | null>(null);
   const [detailsOpportunityId, setDetailsOpportunityId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const openId = searchParams.get("open");
+    if (openId) {
+      setDetailsOpportunityId(openId);
+      setSearchParams({}, { replace: true });
+    }
+  }, []);
   const [resumeUrl, setResumeUrl] = useState("");
   const [coverLetter, setCoverLetter] = useState("");
 
@@ -37,6 +47,29 @@ const Browse = () => {
     queryKey: ["opportunities", params.toString()],
     queryFn: () => opportunitiesApi.list(params)
   });
+
+  const { data: myApplications = [] } = useQuery({
+    queryKey: ["my-applications"],
+    queryFn: () => opportunitiesApi.listMyApplications()
+  });
+
+  // opportunityId → application status (or null if never applied)
+  const appliedMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const a of myApplications as any[]) {
+      if (a.opportunity?.id) map[a.opportunity.id] = a.status;
+    }
+    return map;
+  }, [myApplications]);
+
+  // null = never applied, "REJECTED" = can re-apply, anything else = disabled
+  const getApplyState = (id: string): "apply" | "reapply" | "applied" => {
+    const status = appliedMap[id];
+    if (!status) return "apply";
+    if (status === "REJECTED") return "reapply";
+    return "applied";
+  };
+
   const detailsQuery = useQuery({
     queryKey: ["opportunity-details", detailsOpportunityId],
     queryFn: () => opportunitiesApi.getById(detailsOpportunityId as string),
@@ -61,6 +94,8 @@ const Browse = () => {
     onSuccess: () => toast.success("Opportunity saved"),
     onError: (error) => toast.error(error instanceof Error ? error.message : "Save failed")
   });
+
+  const isSaving = (id: string) => saveMutation.isPending && saveMutation.variables === id;
 
   const onApply = () => {
     if (!selectedOpportunityId) return;
@@ -123,15 +158,29 @@ const Browse = () => {
                 <Button className="w-full" variant="outline" onClick={() => setDetailsOpportunityId(o.id)}>
                   <Eye className="h-4 w-4" /> Details
                 </Button>
-                <Button
-                  className="w-full"
-                  variant="hero"
-                  disabled={applyMutation.isPending}
-                  onClick={() => setSelectedOpportunityId(o.id)}
-                >
-                  Apply
+                {(() => {
+                  const applyState = getApplyState(o.id);
+                  if (applyState === "applied") {
+                    return (
+                      <Button className="w-full" variant="outline" disabled>
+                        <CheckCircle2 className="h-3 w-3" /> Applied
+                      </Button>
+                    );
+                  }
+                  return (
+                    <Button
+                      className="w-full"
+                      variant="hero"
+                      disabled={applyMutation.isPending && applyMutation.variables?.opportunityId === o.id}
+                      onClick={() => setSelectedOpportunityId(o.id)}
+                    >
+                      {applyState === "reapply" ? "Re-apply" : "Apply"}
+                    </Button>
+                  );
+                })()}
+                <Button className="w-full" variant="outline" disabled={isSaving(o.id)} onClick={() => saveMutation.mutate(o.id)}>
+                  {isSaving(o.id) ? "Saving..." : "Save"}
                 </Button>
-                <Button className="w-full" variant="outline" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate(o.id)}>Save</Button>
               </div>
             </CardContent>
           </Card>

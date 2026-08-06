@@ -172,6 +172,9 @@ export const opportunitiesApi = {
   list(params: URLSearchParams) {
     return apiRequest<{ items: Array<any>; meta: { page: number; pageSize: number; total: number } }>(`/opportunities?${params.toString()}`);
   },
+  getRecommended() {
+    return apiRequest<Array<any>>("/opportunities/me/recommended");
+  },
   getById(opportunityId: string) {
     return apiRequest<any>(`/opportunities/${opportunityId}`);
   },
@@ -334,6 +337,7 @@ export const studentApi = {
     address?: string | null;
     city?: string | null;
     instituteName?: string | null;
+    skills?: string[];
   }) {
     return apiRequest("/student/profile", {
       method: "PATCH",

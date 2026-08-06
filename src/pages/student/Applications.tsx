@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar, MapPin, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { opportunitiesApi } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,14 +30,31 @@ const Applications = () => {
         <p className="text-muted-foreground mt-1">Track all your volunteer applications in one place.</p>
       </div>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Loading applications...</p>}
       {isError && (
         <div className="text-sm text-destructive">
-          Failed to load applications. <button className="underline" onClick={() => void refetch()}>Retry</button>
+          Failed to load applications.{" "}
+          <button className="underline" onClick={() => void refetch()}>Retry</button>
         </div>
       )}
 
       <div className="space-y-3">
+        {isLoading && [0, 1, 2].map((i) => (
+          <Card key={i}>
+            <CardContent className="p-5 flex items-center gap-4">
+              <Skeleton className="h-12 w-12 rounded-xl shrink-0" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-3 w-32" />
+                <div className="flex gap-4">
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+              <Skeleton className="h-7 w-24 rounded-full" />
+              <Skeleton className="h-8 w-16 rounded" />
+            </CardContent>
+          </Card>
+        ))}
         {(data ?? []).map((a: any) => {
           const cfg = statusConfig[a.status] ?? statusConfig.SUBMITTED;
           const Icon = cfg.icon;

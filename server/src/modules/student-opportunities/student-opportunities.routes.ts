@@ -10,6 +10,7 @@ import {
 import {
   applyToOpportunity,
   getOpportunityDetails,
+  getRecommendedOpportunities,
   listMyApplications,
   listOpportunities,
   listSavedOpportunities,
@@ -26,6 +27,7 @@ studentOpportunitiesRouter.post("/me/saved", requireAuth, requireRole(["STUDENT"
 studentOpportunitiesRouter.delete("/me/saved/:opportunityId", requireAuth, requireRole(["STUDENT"]), asyncHandler(removeSavedOpportunity));
 studentOpportunitiesRouter.post("/me/saved/batch-delete", requireAuth, requireRole(["STUDENT"]), validateBody(removeSavedBatchSchema), asyncHandler(removeSavedOpportunitiesBatch));
 
+studentOpportunitiesRouter.get("/me/recommended", requireAuth, requireRole(["STUDENT"]), asyncHandler(getRecommendedOpportunities));
 studentOpportunitiesRouter.post("/me/applications", requireAuth, requireRole(["STUDENT"]), validateBody(applyToOpportunitySchema), asyncHandler(applyToOpportunity));
 studentOpportunitiesRouter.get("/me/applications", requireAuth, requireRole(["STUDENT"]), asyncHandler(listMyApplications));
 studentOpportunitiesRouter.get("/:opportunityId", asyncHandler(getOpportunityDetails));

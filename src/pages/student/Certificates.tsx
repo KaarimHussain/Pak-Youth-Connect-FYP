@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Award, Download, Lock, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { studentApi } from "@/lib/api";
@@ -90,6 +91,21 @@ const Certificates = () => {
     toast.success(`${tier.title} certificate opened — use Print → Save as PDF`);
   };
 
+  if (certQuery.isError) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-display font-extrabold">Certificates & Awards</h1>
+          <p className="text-muted-foreground mt-1">Earn recognition as you serve.</p>
+        </div>
+        <div className="text-sm text-destructive">
+          Failed to load certificates.{" "}
+          <button className="underline" onClick={() => void certQuery.refetch()}>Retry</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -111,7 +127,18 @@ const Certificates = () => {
       </Card>
 
       <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {tiers.map((c: any) => (
+        {certQuery.isLoading ? (
+          [0, 1, 2, 3].map((i) => (
+            <Card key={i} className="overflow-hidden">
+              <Skeleton className="h-32 w-full" />
+              <CardContent className="p-5 text-center space-y-2">
+                <Skeleton className="h-4 w-32 mx-auto" />
+                <Skeleton className="h-3 w-24 mx-auto" />
+                <Skeleton className="h-5 w-16 mx-auto" />
+              </CardContent>
+            </Card>
+          ))
+        ) : tiers.map((c: any) => (
           <Card key={c.key} className={`relative overflow-hidden ${!c.earned ? "opacity-75" : "hover:shadow-elevated"} transition-all`}>
             <div className={`h-32 bg-gradient-to-br ${palette[c.key as keyof typeof palette] ?? palette.BRONZE} flex items-center justify-center`}>
               <Award className="h-16 w-16 text-primary-foreground drop-shadow-lg" />

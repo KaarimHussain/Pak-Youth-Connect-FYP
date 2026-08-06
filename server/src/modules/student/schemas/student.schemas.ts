@@ -6,6 +6,7 @@ export const updateStudentProfileSchema = z.object({
   phone: z.string().trim().max(20).optional().nullable(),
   address: z.string().trim().max(300).optional().nullable(),
   city: z.string().trim().max(100).optional().nullable(),
-  instituteName: z.string().trim().max(200).optional().nullable()
+  instituteName: z.string().trim().max(200).optional().nullable(),
+  skills: z.array(z.string().trim().max(60)).max(20).optional()
 });
 

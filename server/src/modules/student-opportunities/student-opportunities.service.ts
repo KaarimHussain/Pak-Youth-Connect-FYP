@@ -3,6 +3,37 @@ import { ConflictError, NotFoundError, ValidationError } from "../../common/erro
 import { prisma } from "../../db/prisma.js";
 import { notificationsService } from "../notifications/notifications.service.js";
 
+function scoreOpportunity(
+  opportunity: { requiredSkills: string[]; locationType: string; city: string | null; type: string },
+  studentSkills: string[],
+  studentCity: string | null
+): number {
+  let score = 0;
+
+  // Skills match: up to 50 points
+  if (opportunity.requiredSkills.length === 0) {
+    score += 50;
+  } else {
+    const normalizedStudentSkills = studentSkills.map((s) => s.toLowerCase());
+    const matched = opportunity.requiredSkills.filter((rs) =>
+      normalizedStudentSkills.includes(rs.toLowerCase())
+    ).length;
+    score += Math.round((matched / opportunity.requiredSkills.length) * 50);
+  }
+
+  // Location match: up to 30 points
+  if (opportunity.locationType === "REMOTE") {
+    score += 30;
+  } else if (studentCity && opportunity.city) {
+    if (opportunity.city.toLowerCase() === studentCity.toLowerCase()) score += 30;
+  }
+
+  // Type preference: VOLUNTEER gets full 20pts, others get 10pts
+  score += opportunity.type === "VOLUNTEER" ? 20 : 10;
+
+  return score;
+}
+
 type ListQuery = {
   page: number;
   pageSize: number;
@@ -211,6 +242,41 @@ export class StudentOpportunitiesService {
     );
 
     return created;
+  }
+
+  async getRecommendedOpportunities(userId: string, limit = 6) {
+    const [student, appliedIds] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { skills: true, city: true } }),
+      prisma.application.findMany({ where: { userId }, select: { opportunityId: true } })
+    ]);
+
+    const excludedIds = appliedIds.map((a) => a.opportunityId);
+
+    const candidates = await prisma.opportunity.findMany({
+      where: {
+        status: OpportunityStatus.ACTIVE,
+        applicationDeadline: { gt: new Date() },
+        id: { notIn: excludedIds.length > 0 ? excludedIds : ["__none__"] }
+      },
+      include: {
+        ngo: { select: { id: true, name: true } },
+        _count: { select: { applications: true } }
+      },
+      take: 60
+    });
+
+    const studentSkills = student?.skills ?? [];
+    const studentCity = student?.city ?? null;
+
+    const scored = candidates
+      .map((opp) => ({
+        ...opp,
+        matchScore: scoreOpportunity(opp, studentSkills, studentCity)
+      }))
+      .sort((a, b) => b.matchScore - a.matchScore)
+      .slice(0, limit);
+
+    return scored;
   }
 
   async listMyApplications(userId: string) {

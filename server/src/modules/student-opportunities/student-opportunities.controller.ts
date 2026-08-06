@@ -54,3 +54,8 @@ export const listMyApplications = async (req: Request, res: Response): Promise<v
   res.status(200).json({ success: true, data });
 };
 
+export const getRecommendedOpportunities = async (req: Request, res: Response): Promise<void> => {
+  const data = await service.getRecommendedOpportunities(getUserId(req));
+  res.status(200).json({ success: true, data });
+};
+

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
 import { ArrowRight, CheckCircle2, Building2 } from "lucide-react";
@@ -25,8 +26,18 @@ const SignupNGO = () => {
     adminPasswordConfirmation: ""
   });
 
+  const missionLen = form.missionStatement.trim().length;
+  const missionError =
+    missionLen > 0 && missionLen < 20
+      ? `Please write at least ${20 - missionLen} more character${20 - missionLen === 1 ? "" : "s"} (minimum 20)`
+      : null;
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (missionLen < 20) {
+      toast.error("Mission statement must be at least 20 characters long");
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
@@ -119,7 +130,27 @@ const SignupNGO = () => {
                 <div className="space-y-1.5"><Label>Password</Label><Input required type="password" value={form.adminPassword} onChange={(e) => setForm((p) => ({ ...p, adminPassword: e.target.value }))} /></div>
                 <div className="space-y-1.5"><Label>Confirm Password</Label><Input required type="password" value={form.adminPasswordConfirmation} onChange={(e) => setForm((p) => ({ ...p, adminPasswordConfirmation: e.target.value }))} /></div>
               </div>
-              <div className="space-y-1.5"><Label>Mission Statement</Label><Input required value={form.missionStatement} onChange={(e) => setForm((p) => ({ ...p, missionStatement: e.target.value }))} /></div>
+              <div className="space-y-1.5">
+                <Label>Mission Statement</Label>
+                <Textarea
+                  required
+                  rows={4}
+                  placeholder="Describe your organization's mission and the communities you serve (min. 20 characters)…"
+                  value={form.missionStatement}
+                  onChange={(e) => setForm((p) => ({ ...p, missionStatement: e.target.value }))}
+                  className={missionError ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                <div className="flex items-start justify-between gap-2">
+                  {missionError ? (
+                    <p className="text-xs text-destructive">{missionError}</p>
+                  ) : (
+                    <span />
+                  )}
+                  <p className={`text-xs ml-auto shrink-0 ${missionLen > 2000 ? "text-destructive" : "text-muted-foreground"}`}>
+                    {missionLen} / 2000
+                  </p>
+                </div>
+              </div>
 
               <Button type="submit" variant="hero" size="lg" className="w-full" disabled={submitting}>
                 {submitting ? "Submitting..." : "Submit for Approval"} <ArrowRight className="h-4 w-4" />

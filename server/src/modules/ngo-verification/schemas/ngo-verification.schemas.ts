@@ -13,7 +13,7 @@ const ngoDocSchema = z.object({
 export const registerNgoSchema = z.object({
   organizationName: z.string().trim().min(2).max(180),
   registrationNumber: z.string().trim().min(2).max(80),
-  missionStatement: z.string().trim().min(20).max(2000),
+  missionStatement: z.string().trim().min(20, "Mission statement must be at least 20 characters").max(2000, "Mission statement must be under 2000 characters"),
   officialWebsite: z.string().trim().url().optional(),
   contactEmail: z.string().trim().email(),
   contactPhone: z.string().trim().min(7).max(30).optional(),
@@ -70,7 +70,7 @@ export const adminReviewSchema = z.object({
 });
 
 export const resubmitNgoSchema = z.object({
-  missionStatement: z.string().trim().min(20).max(2000).optional(),
+  missionStatement: z.string().trim().min(20, "Mission statement must be at least 20 characters").max(2000, "Mission statement must be under 2000 characters").optional(),
   officialWebsite: z.string().trim().url().optional(),
   contactEmail: z.string().trim().email().optional(),
   contactPhone: z.string().trim().min(7).max(30).optional(),

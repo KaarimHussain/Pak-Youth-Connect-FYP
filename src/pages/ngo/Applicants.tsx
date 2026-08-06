@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Search, Check, X, Eye } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,16 +14,21 @@ const Applicants = () => {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedApplication, setSelectedApplication] = useState<any | null>(null);
+
   const params = useMemo(() => {
     const p = new URLSearchParams({ page: "1", pageSize: "100" });
     if (search.trim()) p.set("search", search.trim());
     return p;
   }, [search]);
 
-  const appsQuery = useQuery({ queryKey: ["ngo-applicants", params.toString()], queryFn: () => ngoApi.listApplicants(params) });
+  const appsQuery = useQuery({
+    queryKey: ["ngo-applicants", params.toString()],
+    queryFn: () => ngoApi.listApplicants(params)
+  });
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "UNDER_REVIEW" | "INTERVIEW" | "ACCEPTED" | "REJECTED" }) => ngoApi.updateApplicantStatus(id, status),
+    mutationFn: ({ id, status }: { id: string; status: "UNDER_REVIEW" | "INTERVIEW" | "ACCEPTED" | "REJECTED" }) =>
+      ngoApi.updateApplicantStatus(id, status),
     onSuccess: () => {
       toast.success("Applicant status updated");
       void queryClient.invalidateQueries({ queryKey: ["ngo-applicants"] });
@@ -30,6 +36,9 @@ const Applicants = () => {
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Status update failed")
   });
+
+  const isPendingFor = (id: string) =>
+    statusMutation.isPending && statusMutation.variables?.id === id;
 
   const allApplicants = appsQuery.data?.items ?? [];
   const activeApplicants = allApplicants.filter((a: any) => a.status !== "ACCEPTED" && a.status !== "REJECTED");
@@ -39,10 +48,12 @@ const Applicants = () => {
   const renderApplicantRow = (a: any, showActions: boolean) => (
     <div key={a.id} className="p-4 md:p-5 flex flex-col md:flex-row md:items-center gap-4 hover:bg-muted/30 transition-colors">
       <div className="flex items-center gap-3 flex-1 min-w-0">
-        <div className="h-11 w-11 rounded-full gradient-hero flex items-center justify-center text-primary-foreground font-bold shrink-0">{a.user?.fullName?.charAt(0) ?? "U"}</div>
+        <div className="h-11 w-11 rounded-full gradient-hero flex items-center justify-center text-primary-foreground font-bold shrink-0">
+          {a.user?.fullName?.charAt(0) ?? "U"}
+        </div>
         <div className="min-w-0 flex-1">
           <p className="font-semibold truncate">{a.user?.fullName}</p>
-          <p className="text-xs text-muted-foreground truncate">{a.user?.email} - {a.opportunity?.title}</p>
+          <p className="text-xs text-muted-foreground truncate">{a.user?.email} — {a.opportunity?.title}</p>
         </div>
       </div>
       <div className="flex items-center gap-3">
@@ -52,14 +63,52 @@ const Applicants = () => {
           <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setSelectedApplication(a)} title="View details">
             <Eye className="h-4 w-4" />
           </Button>
-          {showActions ? (
+          {showActions && (
             <>
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-secondary" onClick={() => statusMutation.mutate({ id: a.id, status: "ACCEPTED" })}><Check className="h-4 w-4" /></Button>
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-destructive" onClick={() => statusMutation.mutate({ id: a.id, status: "REJECTED" })}><X className="h-4 w-4" /></Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 w-8 p-0 text-secondary"
+                disabled={isPendingFor(a.id)}
+                onClick={() => statusMutation.mutate({ id: a.id, status: "ACCEPTED" })}
+                title="Accept"
+              >
+                <Check className="h-4 w-4" />
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 w-8 p-0 text-destructive"
+                disabled={isPendingFor(a.id)}
+                onClick={() => statusMutation.mutate({ id: a.id, status: "REJECTED" })}
+                title="Reject"
+              >
+                <X className="h-4 w-4" />
+              </Button>
             </>
-          ) : null}
+          )}
         </div>
       </div>
+    </div>
+  );
+
+  const LoadingSkeleton = () => (
+    <div className="divide-y divide-border">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="p-4 md:p-5 flex items-center gap-4">
+          <Skeleton className="h-11 w-11 rounded-full shrink-0" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
+          </div>
+          <Skeleton className="h-6 w-20" />
+          <div className="flex gap-1">
+            <Skeleton className="h-8 w-8 rounded" />
+            <Skeleton className="h-8 w-8 rounded" />
+            <Skeleton className="h-8 w-8 rounded" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 
@@ -75,11 +124,24 @@ const Applicants = () => {
         <Input placeholder="Search applicants..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
+      {appsQuery.isError && (
+        <div className="text-sm text-destructive">
+          Failed to load applicants.{" "}
+          <button className="underline" onClick={() => void appsQuery.refetch()}>Retry</button>
+        </div>
+      )}
+
       <Card>
         <CardContent className="p-0">
           <div className="divide-y divide-border">
-            {activeApplicants.map((a: any) => renderApplicantRow(a, true))}
-            {activeApplicants.length === 0 && <div className="p-4 text-sm text-muted-foreground">No pending applicants found.</div>}
+            {appsQuery.isLoading ? <LoadingSkeleton /> : (
+              <>
+                {activeApplicants.map((a: any) => renderApplicantRow(a, true))}
+                {activeApplicants.length === 0 && (
+                  <div className="p-4 text-sm text-muted-foreground">No pending applicants found.</div>
+                )}
+              </>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -91,7 +153,9 @@ const Applicants = () => {
           </div>
           <div className="divide-y divide-border">
             {acceptedApplicants.map((a: any) => renderApplicantRow(a, false))}
-            {acceptedApplicants.length === 0 && <div className="p-4 text-sm text-muted-foreground">No accepted applicants yet.</div>}
+            {acceptedApplicants.length === 0 && (
+              <div className="p-4 text-sm text-muted-foreground">No accepted applicants yet.</div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -103,7 +167,9 @@ const Applicants = () => {
           </div>
           <div className="divide-y divide-border">
             {rejectedApplicants.map((a: any) => renderApplicantRow(a, false))}
-            {rejectedApplicants.length === 0 && <div className="p-4 text-sm text-muted-foreground">No rejected applicants yet.</div>}
+            {rejectedApplicants.length === 0 && (
+              <div className="p-4 text-sm text-muted-foreground">No rejected applicants yet.</div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -136,9 +202,7 @@ const Applicants = () => {
                 <div className="text-sm break-all">
                   <span className="text-muted-foreground">Resume:</span>{" "}
                   {selectedApplication.resumeUrl ? (
-                    <a href={selectedApplication.resumeUrl} target="_blank" rel="noreferrer" className="underline text-primary">
-                      Open resume
-                    </a>
+                    <a href={selectedApplication.resumeUrl} target="_blank" rel="noreferrer" className="underline text-primary">Open resume</a>
                   ) : "N/A"}
                 </div>
                 <div className="text-sm whitespace-pre-wrap">
@@ -151,12 +215,14 @@ const Applicants = () => {
                 <h3 className="font-semibold">Status Timeline</h3>
                 {(selectedApplication.statusHistory ?? []).map((h: any) => (
                   <div key={h.id} className="text-sm">
-                    <span className="font-medium">{h.fromStatus ?? "NONE"} {"->"} {h.toStatus}</span>
+                    <span className="font-medium">{h.fromStatus ?? "NONE"} → {h.toStatus}</span>
                     <span className="text-muted-foreground"> ({new Date(h.createdAt).toLocaleString()})</span>
-                    {h.note ? <span className="text-muted-foreground"> - {h.note}</span> : null}
+                    {h.note ? <span className="text-muted-foreground"> — {h.note}</span> : null}
                   </div>
                 ))}
-                {(selectedApplication.statusHistory?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No status history available.</p>}
+                {(selectedApplication.statusHistory?.length ?? 0) === 0 && (
+                  <p className="text-sm text-muted-foreground">No status history available.</p>
+                )}
               </div>
             </div>
           )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ import {
   Edit3,
   X,
   Save,
+  Plus,
+  Sparkles,
 } from "lucide-react";
 import { studentApi } from "@/lib/api";
 import { toast } from "sonner";
@@ -53,6 +55,8 @@ const StatCard = ({
 const Profile = () => {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const [skillInput, setSkillInput] = useState("");
+  const skillInputRef = useRef<HTMLInputElement>(null);
 
   const profileQuery = useQuery({
     queryKey: ["student-profile"],
@@ -69,6 +73,7 @@ const Profile = () => {
     city: "",
     instituteName: "",
     dateOfBirth: "",
+    skills: [] as string[],
   });
 
   useEffect(() => {
@@ -82,6 +87,7 @@ const Profile = () => {
         dateOfBirth: u.dateOfBirth
           ? new Date(u.dateOfBirth).toISOString().split("T")[0]
           : "",
+        skills: u.skills ?? [],
       });
     }
   }, [u]);
@@ -95,6 +101,7 @@ const Profile = () => {
         city: form.city || null,
         instituteName: form.instituteName || null,
         dateOfBirth: form.dateOfBirth || null,
+        skills: form.skills,
       }),
     onSuccess: () => {
       toast.success("Profile saved successfully");
@@ -118,6 +125,7 @@ const Profile = () => {
         dateOfBirth: u.dateOfBirth
           ? new Date(u.dateOfBirth).toISOString().split("T")[0]
           : "",
+        skills: u.skills ?? [],
       });
     }
     setEditing(false);
@@ -409,6 +417,80 @@ const Profile = () => {
                     </span>
                   )}
                 </p>
+              )}
+            </div>
+
+            {/* Skills */}
+            <div className="space-y-2 md:col-span-2">
+              <Label className="flex items-center gap-1.5 text-muted-foreground text-xs uppercase tracking-wide">
+                <Sparkles className="h-3.5 w-3.5" /> Skills <span className="normal-case text-[10px] text-primary font-medium ml-1">Used for smart matching</span>
+              </Label>
+              {editing ? (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Input
+                      ref={skillInputRef}
+                      placeholder="e.g. Teaching, Graphic Design, Python…"
+                      value={skillInput}
+                      onChange={(e) => setSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.key === "Enter" || e.key === ",") && skillInput.trim()) {
+                          e.preventDefault();
+                          const newSkill = skillInput.trim().replace(/,$/, "");
+                          if (newSkill && !form.skills.includes(newSkill) && form.skills.length < 20) {
+                            setForm((p) => ({ ...p, skills: [...p.skills, newSkill] }));
+                          }
+                          setSkillInput("");
+                        }
+                      }}
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const newSkill = skillInput.trim();
+                        if (newSkill && !form.skills.includes(newSkill) && form.skills.length < 20) {
+                          setForm((p) => ({ ...p, skills: [...p.skills, newSkill] }));
+                        }
+                        setSkillInput("");
+                        skillInputRef.current?.focus();
+                      }}
+                    >
+                      <Plus className="h-4 w-4" /> Add
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Press Enter or comma to add. Up to 20 skills.</p>
+                  {form.skills.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {form.skills.map((skill) => (
+                        <Badge key={skill} variant="secondary" className="gap-1 pr-1">
+                          {skill}
+                          <button
+                            type="button"
+                            onClick={() => setForm((p) => ({ ...p, skills: p.skills.filter((s) => s !== skill) }))}
+                            className="ml-0.5 hover:text-destructive transition-colors"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="py-2">
+                  {(u?.skills ?? []).length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {(u?.skills ?? []).map((skill: string) => (
+                        <Badge key={skill} variant="secondary">{skill}</Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground italic">No skills added yet — add some to improve your matches!</p>
+                  )}
+                </div>
               )}
             </div>
           </div>

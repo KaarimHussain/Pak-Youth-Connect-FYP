@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum UserRole {
@@ -110,6 +111,7 @@ model User {
   address           String?
   city              String?
   instituteName     String?
+  skills            String[]
   emailVerifiedAt   DateTime?
   failedLogins      Int                @default(0)
   lockedUntil       DateTime?
