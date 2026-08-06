@@ -1,8 +1,8 @@
 import compression from "compression";
 import cors from "cors";
 import express from "express";
-import { rateLimit } from "express-rate-limit";
-import { default as helmet } from "helmet";
+import rateLimit from "express-rate-limit";
+import helmet from "helmet";
 import crypto from "node:crypto";
 import { env } from "./config/env.js";
 import { logger } from "./common/utils/logger.js";
