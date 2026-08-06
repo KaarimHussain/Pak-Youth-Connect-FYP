@@ -28,7 +28,7 @@
     "express-rate-limit": "^7.4.1",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "nodemailer": "^6.9.15",
+    "nodemailer": "^9.0.4",
     "pino": "^9.5.0",
     "pino-http": "^10.3.0",
     "zod": "^3.25.76"
